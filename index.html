@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cambridge Stage 8 · Quiz Defense</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:12px;background:radial-gradient(circle at 50% 0%,#24301c,#12160f 70%);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#eee;display:flex;justify-content:center;min-height:100vh}
+#wrap{width:1200px;max-width:100%;position:relative}
+#hud{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:14px;flex-wrap:wrap}
+.pill{background:#2d3529;border:2px solid #4a5a40;border-radius:999px;padding:4px 12px;font-weight:700;display:flex;align-items:center;gap:6px}
+#sunBox{color:#ffd94a}#comboBox{color:#ff9a3c}#waveBox{color:#ff6b6b}#timeBox{color:#9fd6ff;margin-left:auto}
+#quizPanel{background:linear-gradient(#232b1d,#1a2116);border:2px solid #44553a;border-radius:12px;padding:10px 14px;margin-bottom:8px}
+#quizPanel.hidden{display:none}
+#qText{font-size:15px;font-weight:700;margin-bottom:8px;color:#e8f5dd}
+#qText::before{content:"❓ "}
+#qOpts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opt{font:inherit;font-size:13px;text-align:left;padding:8px 11px;border-radius:8px;cursor:pointer;background:#313c2a;color:#dbe8d2;border:2px solid #4c5d41;transition:.12s}
+.opt:hover:not(.locked){background:#3d4b34;border-color:#7bbf5a}
+.opt.locked{cursor:default}
+.opt.correct{background:#2e6b34;border-color:#6bff8a;color:#eaffea}
+.opt.wrong{background:#6b2e2e;border-color:#ff6b6b;color:#ffeaea}
+#stage{position:relative}
+canvas{width:100%;height:auto;display:block;border-radius:10px;border:3px solid #3c4a32;background:#2b3a22;cursor:pointer}
+#seedbar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.seed{flex:1 1 0;min-width:64px;background:linear-gradient(#37422f,#262e21);border:2px solid #4a5a40;border-radius:10px;padding:5px 3px;text-align:center;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s,opacity .12s;user-select:none;position:relative;overflow:hidden}
+.seed:hover{border-color:#7bbf5a}
+.seed .icon{font-size:22px;line-height:1.1}
+.seed .name{font-size:10px;color:#c9d8be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seed .cost{font-size:11px;color:#ffd94a;font-weight:700}
+.seed .badge{position:absolute;top:3px;right:5px;font-size:9px;font-weight:700;color:#ffe98a;background:rgba(0,0,0,.45);padding:0 4px;border-radius:999px;pointer-events:none}
+.seed .cd{position:absolute;inset:0;background:rgba(0,0,0,.6);pointer-events:none;display:none}
+.seed.cooling .cd{display:flex}
+.seed.selected{border-color:#ffd94a;box-shadow:0 0 14px rgba(255,217,74,.55);transform:translateY(-3px)}
+.seed.disabled{opacity:.35;cursor:not-allowed}
+#toolbar{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+#shovelBtn{font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:6px 16px;border-radius:8px;border:2px solid #4a5a40;background:#37422f;color:#dbe8d2}
+#shovelBtn.selected{border-color:#ffd94a;box-shadow:0 0 14px rgba(255,217,74,.55)}
+#muteBtn{font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:6px 16px;border-radius:8px;border:2px solid #4a5a40;background:#37422f;color:#dbe8d2}
+#muteBtn.muted{border-color:#ff6b6b;color:#ff9b9b}
+#info{font-size:12px;color:#9fb08f;margin-left:auto}
+#overlay{position:absolute;inset:0;border-radius:10px;background:rgba(8,12,6,.9);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;text-align:center;z-index:20;padding:20px}
+#overlay.hidden{display:none}
+#overlay h1{font-size:24px;margin:0 0 10px}
+#overlay p,#overlay li{color:#b9c9ad;font-size:13px;line-height:1.7}
+#overlay ul{text-align:left;display:inline-block;margin:6px 0 14px;padding-left:20px}
+#overlay b{color:#ffd94a}
+#startBtn{font:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:10px 36px;border-radius:999px;border:none;background:linear-gradient(#8ddc5a,#4f9e2e);color:#0e1a08;box-shadow:0 5px 0 #2f6b18;transition:.1s}
+#startBtn:active{transform:translateY(4px);box-shadow:0 1px 0 #2f6b18}
+.toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:24px;font-weight:900;pointer-events:none;text-shadow:0 3px 10px rgba(0,0,0,.9);animation:fly 1s ease-out forwards;z-index:99;white-space:nowrap}
+@keyframes fly{0%{opacity:1;transform:translate(-50%,0) scale(.7)}30%{opacity:1;transform:translate(-50%,-20px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+.waveBanner{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:30px;font-weight:900;color:#ff4b4b;text-shadow:0 0 20px #000,0 0 40px #a00;pointer-events:none;z-index:30;animation:banner 2.4s ease-out forwards}
+@keyframes banner{0%{opacity:0;transform:scale(.5)}15%{opacity:1;transform:scale(1.1)}80%{opacity:1}100%{opacity:0;transform:scale(1.3)}}
+@media(max-width:620px){#qOpts{grid-template-columns:1fr}.seed .name{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="hud">
+<div class="pill" id="sunBox">☀️ <span id="sunVal">175</span></div>
+<div class="pill" id="waveBox">🌊 Wave <span id="waveVal">1</span></div>
+<div class="pill" id="comboBox">🔥 Combo <span id="comboVal">0</span></div>
+<div class="pill" id="timeBox">⏱ <span id="timeVal">0</span>s</div>
+</div>
+<div id="quizPanel" class="hidden"><div id="qText">Loading…</div><div id="qOpts"></div></div>
+<div id="stage">
+<canvas id="game" width="1200" height="650"></canvas>
+<div id="overlay"><div>
+<h1>📘 Cambridge Stage 8 · Quiz Defense</h1>
+<p>Answer questions to earn sun, plant defences, and stop the zombies!</p>
+<ul>
+<li>Correct → <b>+50 sun</b> (combo up to <b>+100</b>) and <b>sun drops</b> you can collect</li>
+<li>Wrong → zombies <b>rage and speed up</b> for 2.5 s</li>
+<li>☀️ Click dropped sun and sunflower sun to collect it</li>
+<li>Cards go on <b>cooldown</b> after planting</li>
+<li>Right-click or use the shovel to <b>remove</b> a plant</li>
+<li>If a zombie reaches the left edge = game over</li>
+</ul>
+<br>
+<button id="startBtn">Start Game</button>
+</div></div>
+</div>
+<div id="seedbar"></div>
+<div id="toolbar">
+<button id="shovelBtn">🔨 Shovel</button>
+<button id="muteBtn">🔊 Sound</button>
+<span id="info">Click a card to select a plant, then click the lawn to plant</span>
+</div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const COLS=9,ROWS=5,CW=120,CH=130,FX=120,W=1200,H=650;
+const cellX=c=>FX+c*CW+CW/2,cellY=r=>r*CH+CH/2;
+
+/* ========= Audio engine ========= */
+let AC=null,MUTED=false,BGM=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC}
+function beep(freq,dur,type='sine',vol=0.15,slideTo=null){
+if(MUTED)return;
+const ac=audio();if(!ac)return;
+if(ac.state==='suspended')ac.resume();
+const o=ac.createOscillator(),g=ac.createGain();
+o.type=type;o.frequency.setValueAtTime(freq,ac.currentTime);
+if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,ac.currentTime+dur);
+g.gain.setValueAtTime(vol,ac.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+o.connect(g);g.connect(ac.destination);
+o.start();o.stop(ac.currentTime+dur);
+}
+function noise(dur,vol=0.2,filterFreq=800){
+if(MUTED)return;
+const ac=audio();if(!ac)return;
+if(ac.state==='suspended')ac.resume();
+const buf=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate);
+const d=buf.getChannelData(0);
+for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2);
+const src=ac.createBufferSource();src.buffer=buf;
+const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=filterFreq;
+const g=ac.createGain();g.gain.value=vol;
+src.connect(f);f.connect(g);g.connect(ac.destination);src.start();
+}
+const SFX={
+plant(){beep(320,0.12,'triangle',0.18,180)},
+sun(){beep(880,0.1,'sine',0.18);setTimeout(()=>beep(1320,0.12,'sine',0.14),60)},
+shoot(){beep(600,0.06,'square',0.06,900)},
+hit(){noise(0.08,0.12,1200)},
+zombieDie(){beep(180,0.25,'sawtooth',0.12,60);noise(0.15,0.1,500)},
+boom(){noise(0.5,0.35,600);beep(80,0.4,'sawtooth',0.2,30)},
+freeze(){beep(1200,0.3,'sine',0.12,400)},
+fire(){noise(0.4,0.25,900)},
+correct(){beep(660,0.1,'sine',0.16);setTimeout(()=>beep(880,0.12,'sine',0.16),90);setTimeout(()=>beep(1100,0.16,'sine',0.14),180)},
+wrong(){beep(220,0.2,'sawtooth',0.18,110);setTimeout(()=>beep(160,0.25,'sawtooth',0.16,80),120)},
+combo(){beep(900,0.08,'square',0.12);setTimeout(()=>beep(1200,0.1,'square',0.12),70)},
+rage(){beep(300,0.15,'sawtooth',0.18,600);setTimeout(()=>beep(600,0.15,'sawtooth',0.16,300),120)},
+mower(){noise(0.6,0.2,400);beep(100,0.5,'sawtooth',0.15,50)},
+gameOver(){beep(400,0.3,'sawtooth',0.2,200);setTimeout(()=>beep(300,0.4,'sawtooth',0.2,100),250);setTimeout(()=>beep(200,0.6,'sawtooth',0.2,50),500)},
+wave(){beep(200,0.2,'square',0.15,400);setTimeout(()=>beep(400,0.3,'square',0.15,800),200)},
+shovel(){noise(0.1,0.12,700)}
+};
+
+/* ========= BGM engine ========= */
+const BGM_NOTES=[
+[0,1],[392,0.5],[440,0.5],[494,0.5],[523,0.5],[494,0.5],[440,0.5],[392,1],
+[0,1],[349,0.5],[392,0.5],[440,0.5],[466,0.5],[440,0.5],[392,0.5],[349,1],
+[0,1],[392,0.5],[440,0.5],[494,0.5],[523,0.5],[587,0.5],[523,0.5],[494,1],
+[0,1],[440,0.5],[392,0.5],[349,0.5],[330,0.5],[349,0.5],[392,0.5],[440,1]
+];
+const BGM_BASS=[196,196,175,175,196,196,165,165];
+function playBgmNote(freq,dur,when,vol){
+const ac=audio();if(!ac||!freq)return;
+const o=ac.createOscillator(),g=ac.createGain();
+o.type='triangle';o.frequency.setValueAtTime(freq,when);
+g.gain.setValueAtTime(0,when);
+g.gain.linearRampToValueAtTime(vol,when+0.02);
+g.gain.exponentialRampToValueAtTime(0.001,when+dur*0.9);
+o.connect(g);g.connect(ac.destination);
+o.start(when);o.stop(when+dur);
+}
+function playBgmBass(freq,when,dur){
+const ac=audio();if(!ac)return;
+const o=ac.createOscillator(),g=ac.createGain();
+o.type='sine';o.frequency.setValueAtTime(freq,when);
+g.gain.setValueAtTime(0,when);
+g.gain.linearRampToValueAtTime(0.06,when+0.05);
+g.gain.exponentialRampToValueAtTime(0.001,when+dur*0.95);
+o.connect(g);g.connect(ac.destination);
+o.start(when);o.stop(when+dur);
+}
+function startBgm(){
+const ac=audio();if(!ac)return;
+if(ac.state==='suspended')ac.resume();
+if(BGM)return;
+const BPM=140,BEAT=60/BPM;
+let idx=0,barIdx=0;
+BGM=setInterval(()=>{
+if(MUTED)return;
+const now=ac.currentTime+0.05;
+const note=BGM_NOTES[idx%BGM_NOTES.length];
+playBgmNote(note[0],note[1]*BEAT,now,0.05);
+if(idx%8===0){playBgmBass(BGM_BASS[barIdx%BGM_BASS.length],now,BEAT*4);barIdx++}
+idx++;
+},BEAT*1000);
+}
+function stopBgm(){if(BGM){clearInterval(BGM);BGM=null}}
+
+/* ========= Plants / zombies ========= */
+const PLANT_DEFS={
+sunflower:{icon:'🌻',name:'Sunflower',cost:50,hp:120,cd:7500,prod:8000,maxCount:3,tip:'Produces sun'},
+peashooter:{icon:'🌱',name:'Peashooter',cost:100,hp:120,cd:3000,rate:1400,dmg:25,tip:'Straight pea'},
+snowpea:{icon:'❄️',name:'Snow Pea',cost:175,hp:120,cd:3000,rate:1400,dmg:20,slow:true,tip:'Slowing pea'},
+wallnut:{icon:'🥜',name:'Wall-nut',cost:50,hp:1500,cd:20000,tip:'High-HP shield'},
+cherry:{icon:'🍒',name:'Cherry Bomb',cost:150,hp:9999,cd:30000,boom:true,tip:'3x3 explosion'},
+potatomine:{icon:'🌰',name:'Potato Mine',cost:25,hp:9999,cd:20000,mine:true,arm:15000,tip:'Arms then explodes'},
+jalapeno:{icon:'🌶️',name:'Jalapeno',cost:125,hp:9999,cd:30000,rowBoom:true,tip:'Burns a whole row'},
+iceshroom:{icon:'🍄',name:'Ice-shroom',cost:75,hp:9999,cd:30000,freezeAll:true,tip:'Freezes all zombies 5 s'},
+cactus:{icon:'🌵',name:'Cactus',cost:125,hp:120,cd:3000,rate:1500,dmg:25,pierce:true,tip:'Piercing spike'},
+garlic:{icon:'🧄',name:'Garlic',cost:50,hp:400,cd:10000,garlic:true,tip:'Bitten zombie switches row'},
+cornpult:{icon:'🌽',name:'Kernel-pult',cost:100,hp:120,cd:7500,rate:3000,dmg:20,lob:true,tip:'Lobs butter, may stun'}
+};
+const ZOMBIE_DEFS={
+normal:{hp:180,speed:22,dmg:100,bar:'#7bd85a',icon:'🧟'},
+cone:{hp:370,speed:22,dmg:100,bar:'#f0a03c',icon:'🧟'},
+bucket:{hp:650,speed:20,dmg:100,bar:'#b8c6d0',icon:'🧟'},
+pole:{hp:340,speed:45,dmg:100,bar:'#d0a0ff',icon:'🧟',pole:true},
+dancer:{hp:500,speed:24,dmg:100,bar:'#ff8fc8',icon:'🧟',summon:true}
+};
+
+/* ========= QUESTIONS: maths + vocabulary, all English ========= */
+const QUESTIONS=[
+/* Unit 1 · Multiplication, division and indices */
+{q:'Simplify 3⁶ × 3⁴.',opts:['3²⁴','9¹⁰','3¹⁰','3²'],a:2},
+{q:'Simplify 5⁸ ÷ 5⁵.',opts:['5¹³','5³','1³','5⁴⁰'],a:1},
+{q:'Work out 3⁰ + 3¹ + 3².',opts:['12','9','10','13'],a:3},
+/* Unit 5 · Order of operations (BIDMAS) */
+{q:'Work out 20 − 12 ÷ 3 × 2.',opts:['12','18','16','32'],a:0},
+{q:'Work out 9 + 7 × 4 ÷ 2.',opts:['32','37','23','14'],a:2},
+/* Unit 6 · Expressions, formulae and equations */
+{q:'Which of the following is a FORMULA?',opts:['2(w + l)','A = ½bh','2x + 6 = 9','10p + 15'],a:1},
+{q:'In the expression 3x + y, what is the coefficient of y?',opts:['3','0','y','1'],a:3},
+{q:'Which statement about 2x + 6 = 9 is correct?',opts:['It is a formula describing a relationship between variables.','The variable x can take any value.','It is an equation; only x = 1.5 makes it true.','It is an expression with no equals sign.'],a:2},
+/* Unit 9 · Factors, multiples and the hierarchy of numbers */
+{q:'Express 45 as a product of its prime factors in index form.',opts:['3² × 5','9 × 5','3 × 15','3² × 5²'],a:0},
+{q:'The highest common factor (HCF) and the lowest common multiple (LCM) of 24 and 28 are:',opts:['HCF = 4, LCM = 672','HCF = 2, LCM = 168','HCF = 4, LCM = 84','HCF = 4, LCM = 168'],a:3},
+{q:'Which statement about the hierarchy of numbers is correct?',opts:['Every integer is a natural number.','Every natural number is also an integer and a rational number.','Every rational number is an integer.','−3 is a natural number.'],a:1},
+/* Unit 11 · Decimals and place value */
+{q:'Write 6387 to 2 significant figures.',opts:['6000','6300','64','6400'],a:3},
+{q:'Work out 3.6 ÷ 0.01.',opts:['360','0.036','36','0.36'],a:0},
+/* Unit 15 · Manipulating algebraic expressions */
+{q:'Expand 3(4a + 5).',opts:['12a + 5','4a + 15','12a + 15','7a + 8'],a:2},
+{q:'Factorise 3x + 12.',opts:['3(x + 12)','3(x + 4)','x + 4','3x(1 + 4)'],a:1},
+/* Unit 18 · Algebraic expressions and formulae */
+{q:'Gaby has x tokens. Joe has ten more than half the number of tokens Gaby has. Which expression represents the number Joe has?',opts:['½(x + 10)','x + 20','½x + 10','2x + 10'],a:2},
+{q:'Rearrange P = πD + 2l to make D the subject.',opts:['D = (P − 2l) / π','D = P/π − 2l','D = (P + 2l) / π','D = P − π − 2l'],a:0},
+/* Unit 20 · Equations and inequalities */
+{q:'Solve 4x − 6 = 2x + 2.',opts:['x = 2','x = −2','x = 8','x = 4'],a:3},
+{q:'Which inequality means \'x is at least 5\'?',opts:['x > 5','x ≤ 5','x ≥ 5','x < 5'],a:2},
+{q:'List the integer values of n for which 3 < n ≤ 6.',opts:['4, 5','4, 5, 6','3, 4, 5, 6','3, 4, 5'],a:1},
+
+/* ========= Stage 8 Vocabulary · Units 1,5,6,9,11,15,18,20 ========= */
+/* Unit 1 · Multiplication, division and indices */
+{q:'What does "index (pl. indices)" mean?',opts:['The base of a power','The power of a number','The coefficient','A constant'],a:1},
+{q:'In 5³, what is the 3 called?',opts:['base','index','coefficient','constant'],a:1},
+{q:'What does "base (number)" mean?',opts:['The index','The number raised to a power','A factor','A multiple'],a:1},
+{q:'In 5³, what is the 5 called?',opts:['index','base','power','factor'],a:1},
+{q:'What does "zero index" mean?',opts:['Any number to the power 0 equals 1','A number with no factors','A number ending in 0','A multiple of 10'],a:0},
+{q:'Any number raised to the power of 0 is equal to:',opts:['0','1','itself','undefined'],a:1},
+{q:'What are "index laws"?',opts:['Rules for combining powers','Rules for adding fractions','Times tables','The distributive law'],a:0},
+{q:'Simplify aᵐ × aⁿ.',opts:['aᵐ⁺ⁿ','aᵐ⁻ⁿ','aᵐⁿ','aᵐ÷ⁿ'],a:0},
+{q:'Simplify aᵐ ÷ aⁿ.',opts:['aᵐ⁺ⁿ','aᵐ⁻ⁿ','aᵐⁿ','aⁿ⁻ᵐ'],a:1},
+{q:'What does "integer" mean?',opts:['A natural number','A whole number (positive, negative or zero)','A rational number','A decimal'],a:1},
+{q:'Which of these is an integer?',opts:['1/2','0.5','−25','π'],a:2},
+{q:'What is a "square number" / "cube number"?',opts:['A number multiplied by 2 / by 3','A number times itself / times itself twice','A prime / composite number','A factor / multiple'],a:1},
+{q:'5 × 5 = 25. What type of number is 25?',opts:['cube number','square number','prime number','factor'],a:1},
+{q:'5 × 5 × 5 = 125. What type of number is 125?',opts:['square number','cube number','multiple','index'],a:1},
+{q:'What does "estimate" mean?',opts:['Calculate exactly','Find an approximate value','Round to 1 d.p.','Simplify'],a:1},
+/* Unit 5 · Order of operations */
+{q:'What is the "order of operations"?',opts:['The order in which operations are carried out','A law of indices','The commutative law','The inverse operation'],a:0},
+{q:'What does "BIDMAS" stand for?',opts:['A rule for the order of operations','A law of indices','The distributive law','Inverse operations'],a:0},
+{q:'In BIDMAS, which operation has the highest priority?',opts:['Addition','Brackets','Division','Subtraction'],a:1},
+{q:'After Indices, which operation comes next in BIDMAS?',opts:['Addition/Subtraction','Division/Multiplication','Brackets','Square root'],a:1},
+{q:'What are "brackets"?',opts:['( ) used to group operations','Powers','Root signs','Fraction bars'],a:0},
+{q:'Work out 6 + 8 ÷ 2.',opts:['7','10','14','4'],a:1},
+{q:'Work out (6 + 8) ÷ 2.',opts:['7','10','14','4'],a:0},
+{q:'What is the "hierarchy of operations"?',opts:['The priority levels of operations','The order of operations','A law of arithmetic','An inverse operation'],a:0},
+{q:'Which has higher priority: multiplication/division or addition/subtraction?',opts:['Addition/subtraction','Multiplication/division','They are equal','It depends'],a:1},
+{q:'In BIDMAS, "square root / cube root" belong to which level?',opts:['Brackets','Indices','Division','Addition'],a:1},
+{q:'What are "mathematical operations"?',opts:['Calculations such as +, −, ×, ÷','Mathematical formulae','Mathematical equations','Mathematical symbols'],a:0},
+{q:'Which of these is NOT one of the four basic operations?',opts:['Addition','Subtraction','Indices','Division'],a:2},
+/* Unit 6 · Expressions, formulae and equations */
+{q:'What is an "expression"?',opts:['An equation','A mathematical statement using algebra with no equals sign','A formula','An inequality'],a:1},
+{q:'Which of these is an expression?',opts:['2x + 6 = 9','A = ½bh','3(x + y)','x ≥ 5'],a:2},
+{q:'What is an "equation"?',opts:['An expression','A statement that two quantities are equal','A formula','An inequality'],a:1},
+{q:'What is the key difference between an equation and an expression?',opts:['Whether it contains letters','Whether it contains an equals sign','Whether it contains brackets','Whether it contains numbers'],a:1},
+{q:'What is a "formula (pl. formulae)"?',opts:['An equation','A rule connecting variables that can take any value','An expression','An inequality'],a:1},
+{q:'What is the key difference between a formula and an equation?',opts:['In a formula the variables can take any value','A formula has no equals sign','A formula contains only numbers','They are the same'],a:0},
+{q:'What is a "variable"?',opts:['A constant','A quantity whose value can vary','A coefficient','A term'],a:1},
+{q:'What is a "constant"?',opts:['A variable','A quantity whose value stays the same','A coefficient','A term'],a:1},
+{q:'In C = 2πr, what are 2 and π?',opts:['variables','constants','coefficients of r','the subject'],a:1},
+{q:'What is a "coefficient"?',opts:['A constant','The number multiplied by a variable','A variable','A term'],a:1},
+{q:'In 3x, what is the coefficient of x?',opts:['1','3','x','0'],a:1},
+{q:'What is the coefficient of y in the term y?',opts:['0','1','y','undefined'],a:1},
+{q:'What is a "term"?',opts:['A part of an expression','A coefficient','A constant','A variable'],a:0},
+{q:'How many terms are in 3x + y?',opts:['1','2','3','4'],a:1},
+{q:'What is the "subject (of a formula)"?',opts:['The variable on its own on one side','A variable','A coefficient','A constant'],a:0},
+{q:'In A = ½bh, what is the subject?',opts:['A','b','h','½'],a:0},
+{q:'What does "substitute" mean?',opts:['Solve','Replace a variable with a number','Expand','Factorise'],a:1},
+{q:'What does "solve" mean?',opts:['Substitute','Find the value that makes an equation true','Simplify','Estimate'],a:1},
+/* Unit 9 · Factors, multiples and hierarchy */
+{q:'What is a "factor"?',opts:['A multiple','A number that divides another exactly','A prime number','A remainder'],a:1},
+{q:'What is 5 in relation to 20?',opts:['a multiple','a factor','a prime','an index'],a:1},
+{q:'What is a "multiple"?',opts:['A factor','The result of multiplying a number by an integer','A prime number','A remainder'],a:1},
+{q:'What is a "prime number"?',opts:['A number with more than two factors','A number with exactly two factors: 1 and itself','A number divisible by 2','A number ending in an odd digit'],a:1},
+{q:'Which of these is NOT a prime number?',opts:['7','11','1','13'],a:2},
+{q:'What is a "prime factor"?',opts:['A factor that is also prime','A common factor','The highest common factor','A factor tree'],a:0},
+{q:'What are the prime factors of 20?',opts:['2 and 5','4 and 5','2 and 10','1 and 20'],a:0},
+{q:'What is a "factor tree"?',opts:['A diagram splitting a number into factors','A prime factor','Index form','Factorisation'],a:0},
+{q:'What is "index form"?',opts:['Writing repeated factors as powers','Standard form','Factorised form','Exact form'],a:0},
+{q:'Write 45 in index form.',opts:['3 × 15','9 × 5','3² × 5','3 × 5²'],a:2},
+{q:'What is the "highest common factor (HCF)"?',opts:['The lowest common multiple','The largest factor shared by two or more numbers','A prime factor','A common multiple'],a:1},
+{q:'Find HCF(24, 28).',opts:['2','4','6','8'],a:1},
+{q:'What is the "lowest common multiple (LCM)"?',opts:['The highest common factor','The smallest number that is a multiple of two or more numbers','A prime factor','A common factor'],a:1},
+{q:'What is HCF × LCM equal to?',opts:['The sum of the two numbers','The difference of the two numbers','The product of the two numbers','The quotient of the two numbers'],a:2},
+{q:'What is a "natural number"?',opts:['An integer','A whole number greater than zero','A rational number','A decimal'],a:1},
+{q:'Which of these is a natural number?',opts:['−3','0','1','0.5'],a:2},
+{q:'What is a "rational number"?',opts:['An irrational number','Any number that can be written as a fraction','An integer','A natural number'],a:1},
+{q:'What does "hierarchy" mean for number sets?',opts:['A nesting of sets (Natural ⊂ Integer ⊂ Rational)','The order of operations','A size order','An equality relation'],a:0},
+{q:'Which is the correct nesting?',opts:['Rational ⊂ Integer ⊂ Natural','Natural ⊂ Integer ⊂ Rational','Integer ⊂ Natural ⊂ Rational','None contains another'],a:1},
+{q:'What is a "terminating decimal"?',opts:['A recurring decimal','A decimal that ends','An infinite decimal','An irrational number'],a:1},
+{q:'What type of decimal is 4.2?',opts:['recurring decimal','terminating decimal','irrational number','integer'],a:1},
+{q:'What type of decimal is 0.333…?',opts:['terminating decimal','recurring decimal','integer','natural number'],a:1},
+/* Unit 11 · Decimals and place value */
+{q:'What are "significant figures (s.f.)"?',opts:['Decimal places','The digits counted from the first non-zero digit','Place value','Rounding'],a:1},
+{q:'Write 6387 to 2 significant figures.',opts:['6000','6300','6400','6387'],a:2},
+{q:'Write 0.0804 to 2 significant figures.',opts:['0.08','0.080','0.081','0.0804'],a:1},
+{q:'What is "place value"?',opts:['The value a digit has because of its position','Significant figures','Decimal places','Rounding'],a:0},
+{q:'What is a "decimal place (d.p.)"?',opts:['A significant figure','A position after the decimal point','Place value','A whole number'],a:1},
+{q:'What is "rounding"?',opts:['Estimating','Replacing a number by a simpler one close to it','Simplifying','Substituting'],a:1},
+{q:'When rounding, which rule is correct?',opts:['If the next digit is ≥5, round up; if ≤4, round down','If the next digit is ≥4, round up','Always round up','Always round down'],a:0},
+{q:'Work out 3.6 ÷ 0.01.',opts:['36','360','0.36','0.036'],a:1},
+{q:'Dividing by 0.01 is the same as multiplying by:',opts:['10','100','1000','0.1'],a:1},
+{q:'Multiplying by 0.1 moves the decimal point:',opts:['one place to the left','one place to the right','two places to the left','two places to the right'],a:0},
+/* Unit 15 · Manipulating algebraic expressions */
+{q:'What does "expand" mean?',opts:['Multiply out the brackets','Factorise','Simplify','Substitute'],a:0},
+{q:'Expand 2(x + 3).',opts:['2x + 3','2x + 6','x + 6','2x + 5'],a:1},
+{q:'What does "factorise" mean?',opts:['Expand','Take out the highest common factor','Simplify','Solve'],a:1},
+{q:'Factorise 3x + 12.',opts:['3(x + 12)','3(x + 4)','x + 4','3x(1 + 4)'],a:1},
+{q:'What is "factorised form"?',opts:['Expanded form','The form written as a product of brackets','Index form','Exact form'],a:1},
+{q:'Which of these is in factorised form?',opts:['2a + 5ab','2a(5a + b)','10a² + 2ab','a(2 + 5b)'],a:1},
+{q:'What is the "distributive law"?',opts:['The commutative law','a(b + c) = ab + ac','The associative law','The inverse operation'],a:1},
+{q:'Expand 5(3 + 8) using the distributive law.',opts:['5 × 3 + 5 × 8','5 × 3 + 8','5 + 3 × 8','5 × 3 × 5 × 8'],a:0},
+{q:'What does "commutative" mean for multiplication?',opts:['You can multiply in any order','You can distribute','You can regroup','It is the inverse'],a:0},
+{q:'Which shows the commutative property?',opts:['2 × 3 × 4 = 4 × 2 × 3','2(3 + 4) = 2×3 + 2×4','2 + 3 = 3 + 2','2 × 1 = 2'],a:0},
+{q:'What does "simplify" mean?',opts:['Expand','Collect like terms to write in the simplest form','Factorise','Solve'],a:1},
+{q:'What is the key step in simplifying an expression?',opts:['Collecting like terms','Removing brackets','Finding a common denominator','Cancelling'],a:0},
+/* Unit 18 · Algebraic expressions and formulae */
+{q:'What does "derive (a formula)" mean?',opts:['Obtain a formula from a situation','Change the subject','Rearrange','Substitute'],a:0},
+{q:'What does "change the subject" mean?',opts:['Make a different variable the subject','Derive a formula','Rearrange','Substitute'],a:0},
+{q:'What are "inverse operations"?',opts:['Operations that undo each other','The commutative law','The distributive law','The order of operations'],a:0},
+{q:'Which pair are inverse operations?',opts:['+ and ×','+ and −','× and powers','− and ÷'],a:1},
+{q:'When rearranging a formula, you must:',opts:['do different operations to each side','do the same operation to both sides','change only one side','change only the letters'],a:1},
+{q:'What does "rearranging" mean?',opts:['Changing the subject of a formula','Deriving a formula','Changing the subject','Substituting'],a:0},
+{q:'What is "exact form"?',opts:['A form that keeps π or surds rather than a decimal','An approximate form','A decimal form','A fraction'],a:0},
+{q:'Which of these is in exact form?',opts:['6.4','20/π','6.37','6'],a:1},
+/* Unit 20 · Equations and inequalities */
+{q:'What is the "balanced scales" model?',opts:['An equation is like a balance: do the same to both sides','A way to weigh objects','The equation of a line','An inverse operation'],a:0},
+{q:'What is the key idea of the balanced scales model?',opts:['Do the same operation to both sides','Change only one side','Do different operations to each side','Rearrange freely'],a:0},
+{q:'What is an "unknown"?',opts:['A variable','A value to be found','A constant','A coefficient'],a:1},
+{q:'How does an unknown differ from a variable?',opts:['An unknown can take any value','An unknown is a specific value to be found','They are the same','An unknown has no value'],a:1},
+{q:'What does "construct an equation" mean?',opts:['Write an equation from a situation','Solve an equation','Simplify an equation','Check an equation'],a:0},
+{q:'What is the first step in constructing an equation?',opts:['Calculate directly','Translate the words into an equation','Draw a diagram','Estimate'],a:1},
+{q:'What is a "coefficient (fractional)"?',opts:['A coefficient that is a fraction','A fractional constant','A fractional term','A fractional variable'],a:0},
+{q:'What is an "inequality / inequality sign"?',opts:['An equation / equals sign','A statement / sign comparing expressions that are not equal','A formula / equals sign','An expression / symbol'],a:1},
+{q:'Which symbol means "less than or equal to"?',opts:['<','>','≤','≥'],a:2},
+{q:'Which symbol means "not equal to"?',opts:['≠','≤','≥','='],a:0},
+{q:'Which symbol matches "at least"?',opts:['<','>','≤','≥'],a:3},
+{q:'Which symbol matches "at most"?',opts:['<','>','≤','≥'],a:2},
+{q:'What is a "combined inequality / interval"?',opts:['A pair of inequalities / a range of values','An inequality / a range','An equation / a range','A formula / a range'],a:0},
+{q:'What type of interval is 7 < p < 10?',opts:['Open interval (endpoints excluded)','Closed interval (endpoints included)','Half-open interval','No interval'],a:0},
+{q:'What type of interval is 7 ≤ p ≤ 10?',opts:['Open interval (endpoints excluded)','Closed interval (endpoints included)','Half-open interval','No interval'],a:1}
+];
+
+let G,qToken=0,currentQ=null,answered=false,hudAcc=0,lastTs=performance.now();
+function makeState(){return{
+sun:175,plants:[],zombies:[],bullets:[],effects:[],suns:[],mowers:[],
+time:0,wave:1,waveTimer:10000,spawnQueue:[],betweenWaves:true,
+selected:null,shovel:false,hover:null,combo:0,maxCombo:0,
+gameOver:false,running:false,shake:0,globalFreeze:0,
+cardCd:{}
+}}
+function initMowers(){G.mowers=[];for(let r=0;r<ROWS;r++)G.mowers.push({row:r,x:FX-50,used:false,active:false})}
+
+function addEffect(type,x,y,life=500,extra={}){G.effects.push(Object.assign({type,x,y,life,maxLife:life},extra))}
+function toast(t,c){const el=document.createElement('div');el.className='toast';el.textContent=t;el.style.color=c||'#fff';document.getElementById('wrap').appendChild(el);setTimeout(()=>el.remove(),1000)}
+function banner(t){const el=document.createElement('div');el.className='waveBanner';el.textContent=t;document.getElementById('stage').appendChild(el);setTimeout(()=>el.remove(),2400)}
+function updateHUD(){
+document.getElementById('sunVal').textContent=G.sun;
+document.getElementById('comboVal').textContent=G.combo;
+document.getElementById('waveVal').textContent=G.wave;
+document.getElementById('timeVal').textContent=Math.floor(G.time/1000);
+document.querySelectorAll('.seed').forEach(el=>{
+const type=el.dataset.type,def=PLANT_DEFS[type];
+const cd=G.cardCd[type]||0;
+const cooling=cd>0;
+el.classList.toggle('disabled',(G.sun<def.cost)||cooling);
+el.classList.toggle('cooling',cooling);
+el.classList.toggle('selected',G.selected===type);
+const cdEl=el.querySelector('.cd');
+if(cdEl){
+if(cooling){
+const pct=(cd/def.cd)*100;
+cdEl.style.background=`linear-gradient(to bottom,rgba(0,0,0,.78) ${100-pct}%,rgba(0,0,0,.15) ${100-pct}%)`;
+cdEl.textContent=Math.ceil(cd/1000)+'s';
+cdEl.style.display='flex';
+cdEl.style.alignItems='center';
+cdEl.style.justifyContent='center';
+cdEl.style.fontSize='14px';
+cdEl.style.fontWeight='700';
+cdEl.style.color='#fff';
+}else{cdEl.style.display='none';cdEl.textContent=''}
+}
+if(def.maxCount){const badge=el.querySelector('.badge');if(badge)badge.textContent=G.plants.filter(p=>p.type===type).length+'/'+def.maxCount}
+});
+document.getElementById('shovelBtn').classList.toggle('selected',G.shovel);
+}
+
+const seedbar=document.getElementById('seedbar');
+Object.keys(PLANT_DEFS).forEach(type=>{
+const def=PLANT_DEFS[type];
+const el=document.createElement('div');
+el.className='seed';el.dataset.type=type;
+el.title=def.tip;
+el.innerHTML=`<div class="icon">${def.icon}</div><div class="name">${def.name}</div><div class="cost">☀ ${def.cost}</div><div class="cd"></div>`;
+if(def.maxCount){const b=document.createElement('div');b.className='badge';b.textContent='0/'+def.maxCount;el.appendChild(b)}
+el.addEventListener('click',()=>{
+if(!G.running||G.gameOver)return;
+if(G.shovel){G.shovel=false}
+if((G.cardCd[type]||0)>0){toast('Cooling down…','#9fd6ff');return}
+if(G.sun<def.cost){toast('Not enough sun','#ff9a3c');return}
+if(def.maxCount&&G.plants.filter(p=>p.type===type).length>=def.maxCount){toast('Max '+def.maxCount,'#ff9a3c');return}
+G.selected=(G.selected===type)?null:type;
+updateHUD();
+});
+seedbar.appendChild(el);
+});
+
+document.getElementById('shovelBtn').addEventListener('click',()=>{
+if(!G.running||G.gameOver)return;
+G.shovel=!G.shovel;G.selected=null;updateHUD();
+});
+
+document.getElementById('muteBtn').addEventListener('click',()=>{
+MUTED=!MUTED;
+const btn=document.getElementById('muteBtn');
+btn.textContent=MUTED?'🔇 Muted':'🔊 Sound';
+btn.classList.toggle('muted',MUTED);
+if(MUTED)stopBgm();else startBgm();
+});
+
+function placePlant(type,col,row){
+const def=PLANT_DEFS[type];if(!def)return;
+if((G.cardCd[type]||0)>0){toast('Cooling down…','#9fd6ff');return}
+if(G.sun<def.cost){toast('Not enough sun','#ff9a3c');return}
+if(def.maxCount&&G.plants.filter(p=>p.type===type).length>=def.maxCount)return;
+if(G.plants.some(p=>p.col===col&&p.row===row))return;
+G.sun-=def.cost;
+G.cardCd[type]=def.cd;
+const p={type,col,row,x:cellX(col),y:cellY(row),hp:def.hp,maxHp:def.hp,timer:0,armed:false,extra:{}};
+if(type==='sunflower')p.timer=def.prod;
+if(type==='cherry')p.timer=800;
+if(type==='potatomine'){p.armed=false;p.timer=def.arm}
+if(type==='jalapeno'||type==='iceshroom')p.timer=1000;
+G.plants.push(p);
+G.selected=null;
+SFX.plant();
+updateHUD();
+}
+
+function canvasPos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*(canvas.width/r.width),y:(e.clientY-r.top)*(canvas.height/r.height)}}
+function cellAt(x,y){const col=Math.floor((x-FX)/CW),row=Math.floor(y/CH);return(col>=0&&col<COLS&&row>=0&&row<ROWS)?{col,row}:null}
+
+canvas.addEventListener('click',e=>{
+if(!G.running||G.gameOver)return;
+const{x,y}=canvasPos(e);
+for(const s of G.suns){if(Math.hypot(s.x-x,s.y-y)<28){collectSun(s);return}}
+const cell=cellAt(x,y);if(!cell)return;
+if(G.shovel){
+const idx=G.plants.findIndex(p=>p.col===cell.col&&p.row===cell.row);
+if(idx>=0){const p=G.plants[idx];p.dead=true;addEffect('poof',p.x,p.y,400);G.plants.splice(idx,1);SFX.shovel()}
+G.shovel=false;updateHUD();return;
+}
+if(G.selected)placePlant(G.selected,cell.col,cell.row);
+});
+canvas.addEventListener('contextmenu',e=>{
+e.preventDefault();
+if(!G.running||G.gameOver)return;
+const{x,y}=canvasPos(e);const cell=cellAt(x,y);if(!cell)return;
+const idx=G.plants.findIndex(p=>p.col===cell.col&&p.row===cell.row);
+if(idx>=0){const p=G.plants[idx];p.dead=true;addEffect('poof',p.x,p.y,400);G.plants.splice(idx,1);SFX.shovel()}
+});
+canvas.addEventListener('mousemove',e=>{
+if(!G.selected&&!G.shovel){G.hover=null;return}
+const{x,y}=canvasPos(e);G.hover=cellAt(x,y);
+});
+canvas.addEventListener('mouseleave',()=>{G.hover=null});
+
+function collectSun(s){s.dead=true;G.sun+=s.value;addEffect('sun',s.x,s.y,700,{text:'+'+s.value});SFX.sun()}
+
+function buildWave(w){
+const q=[];
+const n=2+Math.floor((w-1)*1.1);
+for(let i=0;i<n;i++){
+const roll=Math.random();let type='normal';
+if(w>=3&&roll<0.10)type='cone';
+if(w>=5&&roll<0.05)type='bucket';
+if(w>=6&&roll<0.03)type='pole';
+if(w>=7&&roll<0.02)type='dancer';
+q.push(type);
+}
+if(w%5===0){
+const extra=Math.max(1,Math.floor(w/3));
+for(let i=0;i<extra;i++)q.push('bucket');
+banner('⚠️ A huge wave of zombies is approaching!');
+}
+return q;
+}
+function startWave(){
+G.wave++;
+G.spawnQueue=buildWave(G.wave);
+G.betweenWaves=false;
+G.waveTimer=0;
+SFX.wave();
+updateHUD();
+}
+function spawnFromQueue(){
+if(!G.spawnQueue.length){G.betweenWaves=true;G.waveTimer=8000;return}
+const type=G.spawnQueue.shift();
+const def=ZOMBIE_DEFS[type];
+const row=Math.floor(Math.random()*ROWS);
+G.zombies.push({type,row,x:W+40+Math.random()*60,y:cellY(row),hp:def.hp,maxHp:def.hp,speed:def.speed,dmg:def.dmg,slowUntil:0,rageUntil:0,stunUntil:0,poleCharged:!!def.pole,summoned:false});
+}
+
+function explodeCell(p,r=1.5){
+addEffect('boom',p.x,p.y,600);
+G.shake=400;SFX.boom();
+for(const z of G.zombies){if(z.dead)continue;if(Math.abs(z.y-p.y)<CH*1.1&&Math.abs(z.x-p.x)<CW*r)z.hp-=3000}
+}
+function rowBurn(p){
+addEffect('rowfire',p.x,p.y,700);SFX.fire();
+for(const z of G.zombies){if(z.dead||z.row!==p.row)continue;z.hp-=3000}
+}
+function freezeAll(){
+G.globalFreeze=5000;G.zombies.forEach(z=>z.stunUntil=G.time+5000);
+addEffect('iceflash',canvas.width/2,canvas.height/2,900);SFX.freeze();
+}
+
+function update(dt){
+G.time+=dt;
+if(G.shake>0)G.shake=Math.max(0,G.shake-dt);
+if(G.globalFreeze>0)G.globalFreeze=Math.max(0,G.globalFreeze-dt);
+for(const k in G.cardCd){if(G.cardCd[k]>0)G.cardCd[k]=Math.max(0,G.cardCd[k]-dt)}
+for(const s of G.suns){
+if(s.dead)continue;
+if(s.sky&&s.y<s.targetY){s.y+=s.vy*dt/1000;if(s.y>s.targetY)s.y=s.targetY}
+s.life-=dt;
+if(s.life<=0)s.dead=true;
+}
+if(G.betweenWaves){
+G.waveTimer-=dt;
+if(G.waveTimer<=0)startWave();
+}else{
+G.waveTimer-=dt;
+if(G.waveTimer<=0){
+spawnFromQueue();
+const base=Math.max(1200,3500-G.wave*120);
+G.waveTimer=base*(0.8+Math.random()*0.5);
+}
+}
+for(const p of G.plants){
+if(p.dead)continue;
+const def=PLANT_DEFS[p.type];
+if(p.type==='sunflower'){
+p.timer-=dt;
+if(p.timer<=0){p.timer=def.prod;
+G.suns.push({x:p.x+(Math.random()-.5)*30,y:p.y-10,targetY:p.y+20,value:25,vy:60,life:12000,dead:false,sky:true});
+}
+}
+else if(p.type==='peashooter'||p.type==='snowpea'||p.type==='cactus'){
+p.timer-=dt;
+if(p.timer<=0){
+const has=G.zombies.some(z=>!z.dead&&z.row===p.row&&z.x>p.x-20);
+if(has){p.timer=def.rate;
+G.bullets.push({x:p.x+22,y:p.y-10,row:p.row,dmg:def.dmg,slow:!!def.slow,pierce:!!def.pierce,speed:430,hit:new Set()});
+SFX.shoot();
+}else p.timer=150;
+}
+}
+else if(p.type==='cornpult'){
+p.timer-=dt;
+if(p.timer<=0){
+const targets=G.zombies.filter(z=>!z.dead&&z.x>p.x);
+if(targets.length){p.timer=def.rate;
+const t=targets[0];
+G.bullets.push({x:p.x,y:p.y-20,row:p.row,dmg:def.dmg,lob:true,tx:t.x,ty:t.y,vx:0,vy:-260,g:900,slow:false});
+}else p.timer=300;
+}
+}
+else if(p.type==='cherry'){p.timer-=dt;if(p.timer<=0){explodeCell(p,1.5);p.dead=true}}
+else if(p.type==='jalapeno'){p.timer-=dt;if(p.timer<=0){rowBurn(p);p.dead=true}}
+else if(p.type==='iceshroom'){p.timer-=dt;if(p.timer<=0){freezeAll();p.dead=true}}
+else if(p.type==='potatomine'){
+p.timer-=dt;
+if(!p.armed&&p.timer<=0){p.armed=true;addEffect('arm',p.x,p.y,500)}
+if(p.armed){
+const hit=G.zombies.find(z=>!z.dead&&z.row===p.row&&Math.abs(z.x-p.x)<40);
+if(hit){explodeCell(p,0.8);p.dead=true}
+}
+}
+}
+for(const b of G.bullets){
+if(b.dead)continue;
+if(b.lob){
+b.vy+=b.g*dt/1000;
+b.x+=(b.tx-b.x)*dt/1000*2;
+b.y+=b.vy*dt/1000;
+const target=G.zombies.find(z=>!z.dead&&z.row===b.row&&Math.abs(z.x-b.x)<26);
+if(target){target.hp-=b.dmg;if(Math.random()<0.35)target.stunUntil=G.time+3000;b.dead=true;addEffect('hit',b.x,b.y,300);SFX.hit()}
+if(b.y>canvas.height)b.dead=true;
+continue;
+}
+b.x+=b.speed*dt/1000;
+if(b.x>W+20){b.dead=true;continue}
+for(const z of G.zombies){
+if(z.dead||z.row!==b.row)continue;
+if(b.pierce){if(b.x>z.x-26&&b.x<z.x+26&&!b.hit.has(z)){z.hp-=b.dmg;b.hit.add(z);addEffect('hit',z.x,z.y,300);SFX.hit()}}
+else if(b.x>z.x-26&&b.x<z.x+26){z.hp-=b.dmg;if(b.slow)z.slowUntil=G.time+3000;b.dead=true;addEffect('hit',z.x,z.y,300);SFX.hit();break}
+}
+}
+let lost=false;
+for(const z of G.zombies){
+if(z.dead)continue;
+if(z.hp<=0){z.dead=true;addEffect('poof',z.x,z.y,500);SFX.zombieDie();continue}
+let spd=z.speed;
+if(z.slowUntil>G.time)spd*=0.5;
+if(z.rageUntil>G.time)spd*=1.6;
+if(z.stunUntil>G.time||G.globalFreeze>0)spd=0;
+if(z.poleCharged){
+const ahead=G.plants.find(p=>!p.dead&&p.row===z.row&&Math.abs(z.x-p.x)<50);
+if(ahead){z.x-=120;z.poleCharged=false;addEffect('jump',z.x,z.y,400)}
+}
+let target=null;
+for(const p of G.plants){
+if(p.dead||p.row!==z.row)continue;
+const dx=z.x-p.x;
+if(dx>-25&&dx<42){if(!target||p.x>target.x)target=p}
+}
+if(target){
+if(target.type==='garlic'&&!target.extra.bitten){
+target.extra.bitten=true;
+z.row=(z.row+1+Math.floor(Math.random()*(ROWS-1)))%ROWS;
+z.y=cellY(z.row);
+target.hp-=200;
+if(target.hp<=0)target.dead=true;
+}else{
+target.hp-=z.dmg*dt/1000;
+if(target.hp<=0){target.dead=true;addEffect('poof',target.x,target.y,500)}
+}
+}else{
+z.x-=spd*dt/1000;
+}
+if(z.type==='dancer'&&!z.summoned&&z.x<W-100){
+z.summoned=true;
+for(let i=0;i<2;i++){
+const r=(z.row+(i?1:-1)+ROWS)%ROWS;
+G.zombies.push({type:'normal',row:r,x:z.x-60-i*40,y:cellY(r),hp:180,maxHp:180,speed:22,dmg:100,slowUntil:0,rageUntil:0,stunUntil:0,poleCharged:false,summoned:true});
+}
+}
+if(z.x<FX-20){
+const m=G.mowers.find(m=>m.row===z.row&&!m.used);
+if(m&&!m.active){m.active=true;m.used=true;SFX.mower()}
+else if(!m)lost=true;
+}
+}
+for(const m of G.mowers){
+if(!m.active)continue;
+m.x+=600*dt/1000;
+for(const z of G.zombies){if(!z.dead&&z.row===m.row&&Math.abs(z.x-m.x)<40)z.hp-=9999}
+if(m.x>W+50)m.active=false;
+}
+G.plants=G.plants.filter(p=>!p.dead);
+G.zombies=G.zombies.filter(z=>!z.dead);
+G.bullets=G.bullets.filter(b=>!b.dead);
+G.suns=G.suns.filter(s=>!s.dead);
+G.effects=G.effects.filter(e=>{e.life-=dt;return e.life>0});
+if(lost)endGame();
+}
+
+function draw(){
+ctx.save();
+if(G.shake>0)ctx.translate((Math.random()-.5)*9,(Math.random()-.5)*9);
+ctx.fillStyle='#2b3a22';ctx.fillRect(0,0,W,H);
+const g=ctx.createLinearGradient(0,0,FX,0);g.addColorStop(0,'#3a2c1c');g.addColorStop(1,'#4d3a24');
+ctx.fillStyle=g;ctx.fillRect(0,0,FX,H);
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){ctx.fillStyle=((r+c)%2===0)?'#5fa03c':'#6cb246';ctx.fillRect(FX+c*CW,r*CH,CW,CH)}
+ctx.strokeStyle='rgba(255,90,90,.35)';ctx.lineWidth=2;ctx.setLineDash([8,8]);ctx.beginPath();ctx.moveTo(FX,0);ctx.lineTo(FX,H);ctx.stroke();ctx.setLineDash([]);
+if(G.hover){
+const occ=G.plants.some(p=>p.col===G.hover.col&&p.row===G.hover.row);
+ctx.fillStyle=(G.shovel&&occ)?'rgba(255,80,80,.3)':(occ?'rgba(255,120,80,.2)':'rgba(255,255,255,.18)');
+ctx.fillRect(FX+G.hover.col*CW,G.hover.row*CH,CW,CH);
+}
+ctx.textAlign='center';ctx.textBaseline='middle';
+for(const m of G.mowers){ctx.font='30px serif';ctx.fillText('🛒',m.x,cellY(m.row)+8)}
+for(const p of G.plants){
+const def=PLANT_DEFS[p.type];
+ctx.font='50px serif';ctx.fillText(def.icon,p.x,p.y);
+if(p.type==='potatomine'&&!p.armed){ctx.font='12px sans-serif';ctx.fillStyle='#ffd94a';ctx.fillText('Armed…',p.x,p.y+32)}
+if(p.hp<p.maxHp&&p.type!=='cherry'&&p.type!=='jalapeno'&&p.type!=='iceshroom'&&p.type!=='potatomine'){
+const w=56;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(p.x-w/2,p.y+30,w,6);
+ctx.fillStyle='#7bff7b';ctx.fillRect(p.x-w/2,p.y+30,w*Math.max(0,p.hp/p.maxHp),6);
+}
+}
+for(const b of G.bullets){
+if(b.lob){ctx.fillStyle='#ffd24a';ctx.beginPath();ctx.arc(b.x,b.y,7,0,Math.PI*2);ctx.fill()}
+else{ctx.beginPath();ctx.fillStyle=b.slow?'#8fe3ff':(b.pierce?'#c8a06a':'#a6f05a');ctx.arc(b.x,b.y,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=1.5;ctx.stroke()}
+}
+for(const s of G.suns){
+const a=s.life<3000?(s.life/3000):1;
+ctx.globalAlpha=a;
+ctx.fillStyle='#ffd94a';ctx.beginPath();ctx.arc(s.x,s.y,18,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle='#ffec8a';ctx.lineWidth=2;ctx.stroke();
+ctx.fillStyle='#7a5a00';ctx.font='bold 12px sans-serif';ctx.fillText(s.value,s.x,s.y+4);
+ctx.globalAlpha=1;
+}
+for(const z of G.zombies){
+const def=ZOMBIE_DEFS[z.type];
+const raging=z.rageUntil>G.time,slowed=z.slowUntil>G.time,frozen=z.stunUntil>G.time||G.globalFreeze>0;
+ctx.save();
+if(raging){ctx.shadowColor='#ff3b3b';ctx.shadowBlur=18}
+else if(slowed){ctx.shadowColor='#6bd6ff';ctx.shadowBlur=14}
+else if(frozen){ctx.shadowColor='#9fe8ff';ctx.shadowBlur=20}
+ctx.font='50px serif';ctx.fillText(def.icon,z.x,z.y);
+ctx.restore();
+const w=52;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(z.x-w/2,z.y-38,w,6);
+ctx.fillStyle=def.bar;ctx.fillRect(z.x-w/2,z.y-38,w*Math.max(0,z.hp/z.maxHp),6);
+if(z.type==='cone'){ctx.font='22px serif';ctx.fillText('🔶',z.x,z.y-46)}
+if(z.type==='bucket'){ctx.font='22px serif';ctx.fillText('🪣',z.x,z.y-46)}
+if(z.type==='pole'&&z.poleCharged){ctx.font='22px serif';ctx.fillText('🏃',z.x,z.y-46)}
+if(z.type==='dancer'){ctx.font='22px serif';ctx.fillText('💃',z.x,z.y-46)}
+}
+for(const e of G.effects){
+const a=Math.max(0,e.life/e.maxLife);ctx.globalAlpha=a;
+if(e.type==='poof'){ctx.font='36px serif';ctx.fillText('💥',e.x,e.y)}
+else if(e.type==='boom'){ctx.fillStyle='#ff9b2e';ctx.beginPath();ctx.arc(e.x,e.y,(1-a)*160+30,0,Math.PI*2);ctx.fill()}
+else if(e.type==='rowfire'){ctx.fillStyle='#ff4b1e';ctx.fillRect(FX,e.y-CH/2,COLS*CW,CH);ctx.fillStyle='#ffd94a';ctx.globalAlpha=a*.6;ctx.fillRect(FX,e.y-CH/2,COLS*CW,CH)}
+else if(e.type==='iceflash'){ctx.fillStyle='rgba(160,230,255,'+(a*.5)+')';ctx.fillRect(0,0,W,H)}
+else if(e.type==='hit'){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(e.x,e.y,8*a+2,0,Math.PI*2);ctx.fill()}
+else if(e.type==='sun'){ctx.fillStyle='#ffd94a';ctx.font='bold 20px sans-serif';ctx.fillText(e.text||'+25',e.x,e.y-(1-a)*50)}
+else if(e.type==='arm'){ctx.font='16px sans-serif';ctx.fillStyle='#ffd94a';ctx.fillText('Armed!',e.x,e.y-22)}
+else if(e.type==='jump'){ctx.font='26px serif';ctx.fillText('🦘',e.x,e.y)}
+ctx.globalAlpha=1;
+}
+if(G.globalFreeze>0){ctx.fillStyle='rgba(160,230,255,.15)';ctx.fillRect(0,0,W,H)}
+ctx.restore();
+}
+
+function loop(now){
+const dt=Math.min(48,now-lastTs);lastTs=now;
+if(G.running&&!G.gameOver){update(dt);hudAcc+=dt;if(hudAcc>100){hudAcc=0;updateHUD()}}
+draw();requestAnimationFrame(loop);
+}
+
+const quizPanel=document.getElementById('quizPanel'),qText=document.getElementById('qText'),qOpts=document.getElementById('qOpts');
+function nextQuestion(){
+if(!G.running||G.gameOver){qText.textContent='Game over';qOpts.innerHTML='';return}
+const base=QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)];
+const order=base.opts.map((_,i)=>i);
+for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+currentQ={q:base.q,opts:order.map(i=>base.opts[i]),a:order.indexOf(base.a)};
+answered=false;renderQuestion();
+}
+function renderQuestion(){
+qText.textContent=currentQ.q;qOpts.innerHTML='';
+currentQ.opts.forEach((opt,i)=>{
+const btn=document.createElement('button');btn.className='opt';
+btn.textContent=String.fromCharCode(65+i)+'. '+opt;
+btn.addEventListener('click',()=>answer(i,btn));qOpts.appendChild(btn);
+});
+}
+function answer(i,btn){
+if(answered||!G.running||G.gameOver)return;answered=true;
+const token=++qToken;const correct=(i===currentQ.a);
+const btns=qOpts.querySelectorAll('.opt');btns.forEach(b=>b.classList.add('locked'));btns[currentQ.a].classList.add('correct');
+if(correct){
+btn.classList.add('correct');G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);
+const gain=50+Math.min(50,(G.combo-1)*10);G.sun+=gain;
+toast('+'+gain+' ☀️','#ffd94a');
+SFX.correct();
+for(let k=0;k<2;k++){
+setTimeout(()=>{
+const x=FX+60+Math.random()*(COLS*CW-120);
+G.suns.push({x,y:-20,targetY:120+Math.random()*340,value:25,vy:50,life:14000,dead:false,sky:true});
+},k*200);
+}
+if(G.combo>=3){setTimeout(()=>toast('Combo ×'+G.combo+'!','#ff9a3c'),180);setTimeout(()=>SFX.combo(),150)}
+}else{
+btn.classList.add('wrong');G.combo=0;G.shake=380;
+G.zombies.forEach(z=>z.rageUntil=G.time+2500);
+toast('Wrong! Zombies rage','#ff6b6b');
+SFX.wrong();setTimeout(()=>SFX.rage(),300);
+}
+updateHUD();
+setTimeout(()=>{if(token!==qToken)return;if(!G.gameOver&&G.running)nextQuestion()},1300);
+}
+
+const overlay=document.getElementById('overlay');
+function showOverlay(html){
+overlay.innerHTML='<div>'+html+'</div>';overlay.classList.remove('hidden');
+const b=overlay.querySelector('#startBtn');if(b)b.addEventListener('click',startGame);
+}
+function endGame(){
+if(G.gameOver)return;G.gameOver=true;G.running=false;
+stopBgm();SFX.gameOver();
+quizPanel.classList.add('hidden');
+showOverlay(`<h1>💀 The zombies ate your brains!</h1>
+<p>Survived: <b>${(G.time/1000).toFixed(1)} s</b></p>
+<p>Reached wave: <b>${G.wave}</b></p>
+<p>Best combo: <b>${G.maxCombo}</b></p><br>
+<button id="startBtn">Play Again</button>`);
+}
+function startGame(){
+audio();startBgm();
+qToken++;G=makeState();G.running=true;
+initMowers();
+overlay.classList.add('hidden');quizPanel.classList.remove('hidden');
+updateHUD();nextQuestion();
+}
+
+G=makeState();initMowers();updateHUD();draw();
+document.getElementById('startBtn').addEventListener('click',startGame);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
