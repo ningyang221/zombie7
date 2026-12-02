@@ -73,7 +73,9 @@ canvas{width:100%;height:auto;display:block;border-radius:10px;border:3px solid 
 <li>Correct → <b>+50 sun</b> (combo up to <b>+100</b>) and <b>sun drops</b> you can collect</li>
 <li>Wrong → zombies <b>rage and speed up</b> for 2.5 s</li>
 <li>☀️ Click dropped sun and sunflower sun to collect it</li>
+<li><b>Only 2 Sunflowers allowed</b></li>
 <li>Cards go on <b>cooldown</b> after planting</li>
+<li><b>Peashooter only lasts 2 minutes</b> — keep answering to replant!</li>
 <li>Right-click or use the shovel to <b>remove</b> a plant</li>
 <li>If a zombie reaches the left edge = game over</li>
 </ul>
@@ -186,8 +188,8 @@ function stopBgm(){if(BGM){clearInterval(BGM);BGM=null}}
 
 /* ========= Plants / zombies ========= */
 const PLANT_DEFS={
-sunflower:{icon:'🌻',name:'Sunflower',cost:50,hp:120,cd:7500,prod:8000,maxCount:3,tip:'Produces sun'},
-peashooter:{icon:'🌱',name:'Peashooter',cost:100,hp:120,cd:3000,rate:1400,dmg:25,tip:'Straight pea'},
+sunflower:{icon:'🌻',name:'Sunflower',cost:50,hp:120,cd:7500,prod:8000,maxCount:2,tip:'Produces sun'},
+peashooter:{icon:'🌱',name:'Peashooter',cost:100,hp:120,cd:3000,rate:1400,dmg:25,lifetime:120000,tip:'Straight pea (lasts 2 min)'},
 snowpea:{icon:'❄️',name:'Snow Pea',cost:175,hp:120,cd:3000,rate:1400,dmg:20,slow:true,tip:'Slowing pea'},
 wallnut:{icon:'🥜',name:'Wall-nut',cost:50,hp:1500,cd:20000,tip:'High-HP shield'},
 cherry:{icon:'🍒',name:'Cherry Bomb',cost:150,hp:9999,cd:30000,boom:true,tip:'3x3 explosion'},
@@ -206,7 +208,7 @@ pole:{hp:340,speed:45,dmg:100,bar:'#d0a0ff',icon:'🧟',pole:true},
 dancer:{hp:500,speed:24,dmg:100,bar:'#ff8fc8',icon:'🧟',summon:true}
 };
 
-/* ========= QUESTIONS: maths + vocabulary, all English ========= */
+/* ========= QUESTIONS: all English ========= */
 const QUESTIONS=[
 /* Unit 1 · Multiplication, division and indices */
 {q:'Simplify 3⁶ × 3⁴.',opts:['3²⁴','9¹⁰','3¹⁰','3²'],a:2},
@@ -237,7 +239,7 @@ const QUESTIONS=[
 {q:'Which inequality means \'x is at least 5\'?',opts:['x > 5','x ≤ 5','x ≥ 5','x < 5'],a:2},
 {q:'List the integer values of n for which 3 < n ≤ 6.',opts:['4, 5','4, 5, 6','3, 4, 5, 6','3, 4, 5'],a:1},
 
-/* ========= Stage 8 Vocabulary · Units 1,5,6,9,11,15,18,20 ========= */
+/* ========= Stage 8 Vocabulary · all English ========= */
 /* Unit 1 · Multiplication, division and indices */
 {q:'What does "index (pl. indices)" mean?',opts:['The base of a power','The power of a number','The coefficient','A constant'],a:1},
 {q:'In 5³, what is the 3 called?',opts:['base','index','coefficient','constant'],a:1},
@@ -417,7 +419,7 @@ if(!G.running||G.gameOver)return;
 if(G.shovel){G.shovel=false}
 if((G.cardCd[type]||0)>0){toast('Cooling down…','#9fd6ff');return}
 if(G.sun<def.cost){toast('Not enough sun','#ff9a3c');return}
-if(def.maxCount&&G.plants.filter(p=>p.type===type).length>=def.maxCount){toast('Max '+def.maxCount,'#ff9a3c');return}
+if(def.maxCount&&G.plants.filter(p=>p.type===type).length>=def.maxCount){toast('Only '+def.maxCount+' allowed','#ff9a3c');return}
 G.selected=(G.selected===type)?null:type;
 updateHUD();
 });
@@ -445,7 +447,7 @@ if(def.maxCount&&G.plants.filter(p=>p.type===type).length>=def.maxCount)return;
 if(G.plants.some(p=>p.col===col&&p.row===row))return;
 G.sun-=def.cost;
 G.cardCd[type]=def.cd;
-const p={type,col,row,x:cellX(col),y:cellY(row),hp:def.hp,maxHp:def.hp,timer:0,armed:false,extra:{}};
+const p={type,col,row,x:cellX(col),y:cellY(row),hp:def.hp,maxHp:def.hp,timer:0,armed:false,extra:{},life:def.lifetime||0};
 if(type==='sunflower')p.timer=def.prod;
 if(type==='cherry')p.timer=800;
 if(type==='potatomine'){p.armed=false;p.timer=def.arm}
@@ -559,6 +561,16 @@ G.waveTimer=base*(0.8+Math.random()*0.5);
 for(const p of G.plants){
 if(p.dead)continue;
 const def=PLANT_DEFS[p.type];
+
+if(p.life>0){
+p.life-=dt;
+if(p.life<=0){
+p.dead=true;
+addEffect('poof',p.x,p.y,500);
+continue;
+}
+}
+
 if(p.type==='sunflower'){
 p.timer-=dt;
 if(p.timer<=0){p.timer=def.prod;
@@ -697,6 +709,12 @@ if(p.type==='potatomine'&&!p.armed){ctx.font='12px sans-serif';ctx.fillStyle='#f
 if(p.hp<p.maxHp&&p.type!=='cherry'&&p.type!=='jalapeno'&&p.type!=='iceshroom'&&p.type!=='potatomine'){
 const w=56;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(p.x-w/2,p.y+30,w,6);
 ctx.fillStyle='#7bff7b';ctx.fillRect(p.x-w/2,p.y+30,w*Math.max(0,p.hp/p.maxHp),6);
+}
+if(p.life>0){
+const sec=Math.ceil(p.life/1000);
+ctx.font='bold 12px sans-serif';
+ctx.fillStyle=sec<=15?'#ff6b6b':'#ffd94a';
+ctx.fillText(sec+'s',p.x,p.y+46);
 }
 }
 for(const b of G.bullets){
